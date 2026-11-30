@@ -1,0 +1,5 @@
+---
+"everystate": patch
+---
+
+The search works on value ids. Values are hash-consed and the step cache is keyed on their ids; an action's top runs on a state's ids, and on a cache hit a successor's fingerprint is computed from its parent's and the stored changes before the successor is built, so a successor that is a known state costs integer work only. On actor-style models one worker takes about 4x less CPU and a quarter of the memory (the five larger Feynman models: 5.27 s to 1.35 s), and 8 workers about 3x less wall time (1.42 s to 0.45 s): with `-workers N` the workers expand levels on ids and decide which states are new themselves, in the order of a one-worker run. Results are unchanged. Where the step cache does not pay, models run as before, up to 4 % slower. With `-workers N` the workers start with the search and take levels from 512 states, so with 8 workers a model of under about 25,000 states runs no faster than with one, and takes several times its CPU and up to 80 MB more memory.

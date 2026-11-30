@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="642" font-family="system-ui, sans-serif" font-size="11">
+<text x="10" y="18" font-size="13" font-weight="600">Median wall seconds, 8 workers (lower is better)</text>
+<rect x="10" y="26" width="10" height="10" fill="#8c8c8c"/><text x="24" y="35">main</text>
+<rect x="130" y="26" width="10" height="10" fill="#4e79a7"/><text x="144" y="35">rfd1</text>
+<rect x="250" y="26" width="10" height="10" fill="#f28e2b"/><text x="264" y="35">rfd2</text>
+<text x="164" y="65" text-anchor="end">LeaseLock-fixed-f1</text>
+<rect x="170" y="40" width="98.9" height="12" fill="#8c8c8c"/>
+<text x="272.86815171583385" y="50">0.036 s</text>
+<rect x="170" y="54" width="91.1" height="12" fill="#4e79a7"/>
+<text x="265.11378687537626" y="64">0.033 s (1.09x)</text>
+<rect x="170" y="68" width="51.2" height="12" fill="#f28e2b"/>
+<text x="225.23419626730885" y="78">0.018 s (1.93x)</text>
+<text x="164" y="117" text-anchor="end">LeaseLock-buggy-f1</text>
+<rect x="170" y="92" width="102.5" height="12" fill="#8c8c8c"/>
+<text x="276.4683925346177" y="102">0.037 s</text>
+<rect x="170" y="106" width="94.4" height="12" fill="#4e79a7"/>
+<text x="268.4370860927152" y="116">0.034 s (1.09x)</text>
+<rect x="170" y="120" width="49.6" height="12" fill="#f28e2b"/>
+<text x="223.57254665863937" y="130">0.018 s (2.07x)</text>
+<text x="164" y="169" text-anchor="end">OrSet-fixed-f0</text>
+<rect x="170" y="144" width="264.8" height="12" fill="#8c8c8c"/>
+<text x="438.75617098133654" y="154">0.096 s</text>
+<rect x="170" y="158" width="129.1" height="12" fill="#4e79a7"/>
+<text x="303.05478627332934" y="168">0.047 s (2.05x)</text>
+<rect x="170" y="172" width="100.3" height="12" fill="#f28e2b"/>
+<text x="274.2528597230584" y="182">0.036 s (2.64x)</text>
+<text x="164" y="221" text-anchor="end">OrSet-fixed-f1</text>
+<rect x="170" y="196" width="460.0" height="12" fill="#8c8c8c"/>
+<text x="634" y="206">0.166 s</text>
+<rect x="170" y="210" width="213.0" height="12" fill="#4e79a7"/>
+<text x="386.96809151113786" y="220">0.077 s (2.16x)</text>
+<rect x="170" y="224" width="148.2" height="12" fill="#f28e2b"/>
+<text x="322.1637567730283" y="234">0.053 s (3.10x)</text>
+<text x="164" y="273" text-anchor="end">OrSet-buggy-f1</text>
+<rect x="170" y="248" width="59.8" height="12" fill="#8c8c8c"/>
+<text x="233.81938591210115" y="258">0.022 s</text>
+<rect x="170" y="262" width="47.9" height="12" fill="#4e79a7"/>
+<text x="221.9108970499699" y="272">0.017 s (1.25x)</text>
+<rect x="170" y="276" width="38.5" height="12" fill="#f28e2b"/>
+<text x="212.49488260084286" y="286">0.014 s (1.55x)</text>
+<text x="164" y="325" text-anchor="end">ReadRepair-fixed-f0</text>
+<rect x="170" y="300" width="100.0" height="12" fill="#8c8c8c"/>
+<text x="273.9759181216135" y="310">0.036 s</text>
+<rect x="170" y="314" width="104.7" height="12" fill="#4e79a7"/>
+<text x="278.68392534617703" y="324">0.038 s (0.96x)</text>
+<rect x="170" y="328" width="50.1" height="12" fill="#f28e2b"/>
+<text x="224.1264298615292" y="338">0.018 s (1.99x)</text>
+<text x="164" y="377" text-anchor="end">ReadRepair-fixed-f1</text>
+<rect x="170" y="352" width="238.4" height="12" fill="#8c8c8c"/>
+<text x="412.44671884406984" y="362">0.086 s</text>
+<rect x="170" y="366" width="137.1" height="12" fill="#4e79a7"/>
+<text x="311.08609271523176" y="376">0.050 s (1.74x)</text>
+<rect x="170" y="380" width="83.6" height="12" fill="#f28e2b"/>
+<text x="257.6363636363636" y="390">0.030 s (2.85x)</text>
+<text x="164" y="429" text-anchor="end">ReadRepair-buggy-f0</text>
+<rect x="170" y="404" width="102.7" height="12" fill="#8c8c8c"/>
+<text x="276.74533413606264" y="414">0.037 s</text>
+<rect x="170" y="418" width="106.9" height="12" fill="#4e79a7"/>
+<text x="280.8994581577363" y="428">0.039 s (0.96x)</text>
+<rect x="170" y="432" width="51.2" height="12" fill="#f28e2b"/>
+<text x="225.23419626730885" y="442">0.018 s (2.01x)</text>
+<text x="164" y="481" text-anchor="end">ReadRepair-buggy-f1</text>
+<rect x="170" y="456" width="240.7" height="12" fill="#8c8c8c"/>
+<text x="414.6622516556291" y="466">0.087 s</text>
+<rect x="170" y="470" width="141.8" height="12" fill="#4e79a7"/>
+<text x="315.7940999397953" y="480">0.051 s (1.70x)</text>
+<rect x="170" y="484" width="85.6" height="12" fill="#f28e2b"/>
+<text x="259.574954846478" y="494">0.031 s (2.81x)</text>
+<text x="164" y="533" text-anchor="end">LostUpdate-fixed-f1</text>
+<rect x="170" y="508" width="82.3" height="12" fill="#8c8c8c"/>
+<text x="256.25165562913907" y="518">0.030 s</text>
+<rect x="170" y="522" width="70.6" height="12" fill="#4e79a7"/>
+<text x="244.62010836845275" y="532">0.025 s (1.16x)</text>
+<rect x="170" y="536" width="44.9" height="12" fill="#f28e2b"/>
+<text x="218.86453943407585" y="546">0.016 s (1.83x)</text>
+<text x="164" y="585" text-anchor="end">LostUpdate-buggy-f1</text>
+<rect x="170" y="560" width="121.9" height="12" fill="#8c8c8c"/>
+<text x="295.8543046357616" y="570">0.044 s</text>
+<rect x="170" y="574" width="78.1" height="12" fill="#4e79a7"/>
+<text x="252.09753160746538" y="584">0.028 s (1.56x)</text>
+<rect x="170" y="588" width="50.1" height="12" fill="#f28e2b"/>
+<text x="224.1264298615292" y="598">0.018 s (2.43x)</text>
+</svg>

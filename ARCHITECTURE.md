@@ -28,6 +28,7 @@ Model: variables, initial predicates, actions (Next split up), invariants, const
 
 eval.rs (tree-walker), compile.rs (compiled plans), stepcache.rs: how successors and predicates are computed
 value.rs, intern.rs: values and strings          stdlib.rs, community.rs: operators implemented in Rust
+hashcons.rs: one node and a small id per distinct value, which the step cache and the search work on
 pcal/: the PlusCal translator (independent of all of the above)
 cli.rs, main.rs: the command; wasm.rs, wasm/: the WebAssembly build; bin/everystate.mjs: the npm launcher
 ```
@@ -61,14 +62,15 @@ the evaluator; `eval::check_stack` turns exhaustion into TLC's stack overflow me
 | `src/cfg.rs` | Parser for TLC configuration files. |
 | `src/model.rs` | `build_model`: applies the configuration to the root module (constants, overrides, SPECIFICATION / INIT / NEXT, properties), splits `Next` into actions as TLC does, orders the variables as TLC does. |
 | `src/value.rs` | `Value`, sets (explicit and symbolic), comparison, equality, hashing (`value_word`, `Hasher`), TLC's print format. |
+| `src/hashcons.rs` | Hash-consing: one node per distinct value in a per-thread table, and a dense id for it (Booleans and small integers are immediate ids); the word and shape of a value by id. See "Value ids". |
 | `src/intern.rs` | Interned names and strings (see "String order"), the error types (`Fail`, `R<T>`), the worker-thread "impure" flag. |
 | `src/eval.rs` | The tree-walking evaluator and enumerator: `eval`, `enumerate`, ENABLED, lazy values. The reference semantics. |
 | `src/compile.rs` | Actions and invariants compiled to closures; the step cache's recording and its on/off policy. |
-| `src/stepcache.rs` | The step cache's table and entry format. |
+| `src/stepcache.rs` | The step cache: its set-associative table of templates and leaves keyed on value ids, the entry format (successors as ids, or as changes with their words), and the memos of changes applied (`Applied`, `Words`, `Located`). |
 | `src/stdlib.rs` | The standard modules (Naturals, Sequences, FiniteSets, Bags, TLC, TLCExt, ...) and the hot community operators, in Rust. |
 | `src/community.rs` | The remaining CommunityModules operators (Json, CSV, IOUtils, graphs, ...), in Rust. Host access goes through `ev.host`. |
-| `src/checker.rs` | `Checker`: fingerprint set, initial states, the sequential search loop, invariants, constraints, symmetry, traces. |
-| `src/par.rs` | `-workers N`: state serialisation, worker threads, the level-by-level merge. |
+| `src/checker.rs` | `Checker`: fingerprint set, initial states, the sequential search loop (on rows of ids in the flat case: `IdStore`, `successors_ids`), invariants, constraints, symmetry, traces. |
+| `src/par.rs` | `-workers N`: state serialisation and value numbers (`Dict`), worker threads, the level-by-level merge, and in the flat case the claim of new states by segment of the fingerprint set (`level_ids`). |
 | `src/liveness.rs` | Temporal formula normalisation, tableau, strongly connected components over state graph x tableau; `model_check`; periodic checks on the partial graph (`-lncheck`). |
 | `src/simulate.rs` | `-simulate`: random behaviours with a seeded generator. |
 | `src/conform.rs` | Trace conformance, with its own JSON reader. |
@@ -115,8 +117,28 @@ constructor not yet enumerated) and `Thunk` (a delayed argument, `eval::Lazy`).
   share unchanged values with their parents (`Rc`), so most of a state is never hashed twice.
 - Comparison (`compare`) follows TLC's rules, including its errors for incomparable values.
 
-A state (`eval::StateData`) is a vector of values, one per variable, with a process-unique `id`. `Undef`
-marks a variable not assigned yet.
+A state (`eval::StateData`) is a vector of values, one per variable, with a process-unique `id` (a
+`Cell`: the search on ids refills one buffer for state after state, with a new id each time, `refill`).
+`Undef` marks a variable not assigned yet.
+
+### Value ids
+
+`hashcons.rs` interns every distinct value that a state or a step-cache entry keeps, in a table per
+thread, and gives it an `Id` (a `u32`). A value has one canonical form (functions by their domain,
+sets sorted and duplicate-free) and the table one node per form, so two interned values of one table
+are equal exactly when their ids are; that is what the step cache compares. Interning a value whose
+parts are interned costs one hash of their words (the fingerprint's, computed once) and one probe.
+
+- Booleans and integers within +-2^28 are *immediate* ids: the value is in the id, with no entry.
+- Not interned: operators, lazy functions, every set that is not an explicit sorted vector (intervals,
+  symbolic and lazy sets), and any value that contains one. Code on ids keeps such a value beside the
+  ids (`NOT_INTERNED + i`, `IdStore::opaque`) and takes the value path for it. An interval is not
+  interned although it is a plain value: `1..3` and `{1, 2, 3}` are equal but print differently.
+- The table is emptied, with a new epoch, at the start of each check (`hashcons::reset`), and only
+  grows during one: a run that would intern more than 2^30 distinct values in one thread stops with
+  that message. States are interned only while some unit uses the step cache.
+- Ids are per thread. Workers have their own tables; states cross threads as one number per variable
+  (`par::Dict`, see "Parallel search").
 
 ### String order
 
@@ -142,16 +164,23 @@ Consequences:
 Defined in `checker.rs` ("state fingerprints") and `value.rs` (`value_word`):
 
 ```
-word(v)  = a tagged scalar (integer, boolean, content hash of a string or model value)
-           or the cached Hasher result of a composite value (length, then the words of its parts)
+word(v)   = a tagged scalar (integer, boolean, content hash of a string or model value), or, cached in a
+            composite value, a sum mod 2^64 of one term per part:
+              a function (tuple, record or function)  fn_tag(n)  + sum over k in DOMAIN f of entry_term(word(k), word(f[k]))
+              an explicit set                          set_tag(n) + sum over e in S of elem_term(word(e))
 term(i,v) = mix64(word(v) xor (i+1) * 0x9E3779B97F4A7C15)          i = index of the variable
 fp(state) = mix64((sum over variables of term(i, value_i), mod 2^64) xor 0x243F6A8885A308D3)
 ```
 
-`mix64` is the splitmix64 finaliser. Because the fingerprint is a sum, a successor's fingerprint is its
-parent's with the terms of the changed variables replaced (`row_fingerprint`); an unchanged variable costs
-one pointer comparison. With SYMMETRY or VIEW the input is the canonical state or the view's value
-(`fingerprint_input`) and the incremental form is not used.
+`mix64` is the splitmix64 finaliser; `entry_term` and `elem_term` are one 128-bit multiplication each,
+folded (`value.rs`, `mum`). Because the fingerprint is a sum, a successor's fingerprint is its parent's
+with the terms of the changed variables replaced (`row_fingerprint`); an unchanged variable costs one
+comparison. Because a composite's word is a sum too, the word of a value changed in a few places is the
+old word with those terms replaced: a step-cache hit computes a successor's fingerprint from its
+parent's and the stored changes before the successor is built (`delta_fingerprint`, `delta_word`), and
+`EVERYSTATE_VERIFY_DELTAS=1` checks every such fingerprint against the one of the built successor. With
+SYMMETRY or VIEW the input is the canonical state or the view's value (`fingerprint_input`) and the
+incremental forms are not used.
 
 The fingerprint is 64 bits and states are identified by it alone (`FpSet`), as in TLC; the collision
 estimate printed at the end is TLC's formula. It depends only on the content of the state, so it is the
@@ -190,11 +219,22 @@ and inlined definitions. While a unit runs, the compiled code records what it re
 (a whole variable, one element `f[k]`, or whether a value is in a set or bag variable) and what it
 produces, as changes to the parent's values. An entry is (unit, bound values, reads with their values,
 successors). In a later state where every read has the same value, the successors are produced by applying
-the changes. Nothing is stored for an evaluation that failed, used a fallback, or made a change the entry
-format cannot express.
+the changes. Nothing is stored for an evaluation that failed, used a fallback, made a change the entry
+format cannot express, or involves a value that cannot be interned.
 
-The table is direct-mapped with a fixed budget (`EVERYSTATE_STEP_CACHE_MB`, default 32, per worker); an
-entry over 4 KB or over the budget is not stored.
+Everything an entry holds is a value id: a *template* per (unit, bound ids) lists the locations its
+evaluations read and has a version, and a *leaf* per (template version, ids found at those locations)
+holds the successors, each as the ids of the variables it changes or as changes to the parent's value
+with their words precomputed (`Put::Delta`, `IdOp`). A hit compares ids. Applying a change to a
+parent's value is remembered per (parent id, list of changes) (`Applied`), as are the word of the result
+(`Words`) and what a location holds in a value (`Located`). `B (+) C` with `C` a bag of at most 64
+copies is recorded as one change per copy, so the bag variable is not read whole.
+
+The table is 4-way set-associative (64-byte buckets with the hashes inline; a full bucket gives up its
+oldest leaf, never a template, whose leaves depend on it) with a fixed budget (`EVERYSTATE_STEP_CACHE_MB`,
+default 32, per worker). Each entry is charged what it holds; one over 4 KB or over the budget is not
+stored, nor is an evaluation that read a value of more than 512 bytes (`vsize`: such a key rarely recurs). The
+memos are arrays of cells from zeroed memory, so pages no state touches cost nothing.
 
 Policy (`unit_run`, `UnitStat`, `Meas` in `compile.rs`): whether the cache pays is measured per unit, on
 the whole time per expanded state. A unit warms up for 256 evaluations (dropped if nothing could be stored
@@ -215,13 +255,39 @@ allocates a state only if it is new. Otherwise `successors` allocates a state pe
 the constraints, the view or the graph need it. Both go through `successors_with`, which is the single
 place that chooses between compiled plan and tree-walker.
 
+With one worker the flat case runs on ids (`idmode`): states are rows of ids (`IdStore`) and successors
+rows of ids (`successors_ids`, `stepcache::Rows`). The top of an action (disjunctions, `\E x \in S`,
+inlined definitions) runs on ids when it can (`compile.rs`, `Skel`, `Plans::run_skel`): `S` is taken from
+ids (`DOMAIN f` from the id of `f`, a constant set once), the units are looked up with the bound ids, and
+the state's values are built only when a unit misses or does not use the cache. A successor from a hit
+is fingerprinted from its changes and probed in the set first; only a new state, about one in seven on
+the actor-style models, has its row built (`Recipe`, `Plans::build_recipe`). A state is rebuilt as
+values only to be expanded on values or to have its invariants checked.
+
 **5. Parallel search (`par.rs`).** Each worker thread builds its own model and evaluator. A level of the
 search is cut into chunks; workers expand states exactly as the sequential loop does (`expand` mirrors the
-loop body of `Checker::search`, flat and not), against a frozen fingerprint set, and report candidates as
-bytes. The main thread merges the reports in state order, so ids, counts, depth and traces equal a
-one-worker run. Anything that is not the plain path (a violation, an error, a deadlock, an operator whose
-effect depends on exploration order) is not handled by workers: the state is handed back and the
-sequential loop re-expands it.
+loop body of `Checker::search`, flat and not; `expand_ids` the search on ids), against a fingerprint set
+they only read, and report candidates. Anything that is not the plain path (a violation, an error, a
+deadlock, an operator whose effect depends on exploration order) is not handled by workers: the state is
+handed back and the sequential loop re-expands it. Workers start when the search does, load the
+specification while the first levels run on one thread, and take the main thread's measurements of which
+units pay (`Plans::verdicts`, `adopt`). A level goes to them when it has at least 512 states, or 64
+(`EVERYSTATE_PAR_MIN`) once the search has run for 50 ms.
+
+Which candidates are new states is decided as a one-worker run decides it, so ids, counts, depth and
+traces are the same with any number of workers. There are two ways:
+
+- In general (`Par::level`), candidates come as bytes and the main thread merges them in state order,
+  each chunk as soon as it and every chunk before it are whole, while the workers still run (the set has
+  one writer and many readers), the rest at the end of the level.
+- In the flat case with the step cache on (`Par::level_ids`), states cross threads as one number per
+  variable (`Dict`: a value gets a number the first time a thread sends it, and each worker keeps ids
+  by number, `Nums`), and workers expand on ids. `Firsts`, a table of the level's new fingerprints with
+  the earliest position each was found at, lets a worker drop most occurrences that are not the first.
+  At the end of the level the set grows to room for every candidate (by segment, in parallel: `Grow`),
+  then each worker inserts the candidates of its groups of segments, chosen by the fingerprint's top
+  bits, in level order (`Claim`): the first to insert a fingerprint is the state the one-worker search
+  finds first. The main thread then only numbers the new states and appends their parents.
 
 Simulation and conformance use `Checker::successors` or `Evaluator::enumerate` directly.
 
@@ -253,7 +319,7 @@ pair at it has the empty particle as a tableau successor, the path to that pair 
 line, exit status 12, and after a deadlock at the same state if there is one. The predicates of such a
 branch are therefore evaluated once more than in the checks of the graph; other models pay one test per
 expanded state. `Checker::search` and the merge of `Par::level` call it at the same point, after the
-successors of the state are recorded.
+successors of the state are recorded (in parallel, in `Par::merge_checked`, below).
 
 TLC decides by the clock when a periodic check happens: 3 s after the search starts, then once a minute,
 if the graph grew by more than 10 % and liveness checking has taken under 20 % of the run time
@@ -270,8 +336,10 @@ third of what the final check walks, or four thirds when the search ends right a
 `test/liveness/LnShallow` with 2,000,000 states and a property that holds this is 0.9 s of a 10 s run.
 
 `Checker::search` asks `sid == live_next` before it expands state `sid`; `Par::level` asks the same in
-the merge, after bringing the checker to the state the one-thread search has at that point (`head`,
-depth, the states below `sid` rebuilt from their serialised form). The two must stay in step.
+the merge (`merge_checked`), after bringing the checker to the state the one-thread search has at that
+point (`head`, depth, the states below `sid` rebuilt from their serialised form). The two must stay in
+step. While temporal properties are checked during the search (`Checker::checks_during_search`), a
+level is merged at its end only, one state at a time, and never by `level_ids` (which records no graph).
 `EVERYSTATE_LNCHECK_FIRST` moves the first check, which is how the tests exercise it on small models.
 
 ### What must change together
@@ -287,11 +355,16 @@ depth, the states below `sid` rebuilt from their serialised form). The two must 
 - **The loop body of `Checker::search`** (constraints, fingerprint, invariants, action properties, the
   order of `TLCGet("level")` updates) and `par::expand` / `par::expand_init`: they are two copies of the
   same steps and must stay in step.
-- **Where a periodic liveness check may run**: `Checker::search` and the merge loop of `Par::level` test
+- **Where a periodic liveness check may run**: `Checker::search` and `Par::merge_checked` test
   `sid == live_next` at the same point, before state `sid` is expanded; both call `liveness::expanded`
   after state `sid` is expanded when `onfly` is set.
+- **The search on ids and the search on values**: `successors_ids` must give the successors, in the
+  order, that `successors_flat` gives; `par::expand_ids` mirrors the id loop of `Checker::search`.
 - **The fingerprint** (`value_word`, `Hasher`, `var_term`, `fp_finish`): `fingerprint`, `row_fingerprint`
-  and `parent_terms` must agree; `par.rs` uses the same functions.
+  and `parent_terms` must agree; `par.rs` uses the same functions. The words of composite values
+  (`fn_tag`, `set_tag`, `entry_term`, `elem_term`) and what the step cache derives from them (`IdOp`,
+  `key_shift`, `stepcache::delta_word`, `compile::delta_fingerprint`) must give the same word as the
+  value computed whole; `EVERYSTATE_VERIFY_DELTAS=1` checks it during a run.
 - **The value representation**: `par.rs` serialises every variant (`T_*` tags); `stepcache::vsize` sizes
   them; `checker::permute` maps model values through them.
 
@@ -323,7 +396,8 @@ Where a rule was learned from a bug, the bug is named.
    which element CHOOSE picks and the order of successors, so traces and sometimes counts differ from TLC.
 
 4. **A cache compares full keys; a hash only finds the entry.** A step-cache hit compares the unit, the
-   bound values and every read with `stepcache::same` / `holds`. The symmetry memo (`permute_memo`)
+   bound ids, the template version and the id found at every location; ids of one table are equal
+   exactly when the values are (see "Value ids"). The symmetry memo (`permute_memo`)
    confirms with `val_eq`. The exception is the fingerprint set itself, which is 64-bit hashes only, as
    in TLC, with the collision probability printed. TLC's own `Unicode*Fingerprint` tests show what a
    weak hash does there: TLC fingerprints strings by their low bytes and drops reachable states;
@@ -350,7 +424,8 @@ Read by the binary:
 | `EVERYSTATE_EVAL_DEBUG` | Print why an action is not compiled, each fallback site the first time it runs, and with `EVERYSTATE_EVAL_STATS` the verdict per unit. |
 | `EVERYSTATE_PAR_MIN` | Smallest level searched in parallel (default 64); setting it also starts the workers at once. Test hook. |
 | `EVERYSTATE_PAR_CHUNK` | States per unit of work handed to a worker (default: chosen per level). Test hook. |
-| `EVERYSTATE_PAR_DEBUG` | Print what the workers did, on standard error. |
+| `EVERYSTATE_PAR_DEBUG` | Print what the workers did, on standard error (every line starts with `par`). |
+| `EVERYSTATE_VERIFY_DELTAS` | Check every fingerprint the step cache computes from changes against the one of the successor built (testing; slow). |
 | `EVERYSTATE_LNCHECK_FIRST` | Number of expanded states at the first periodic liveness check (default 65536). Test hook. |
 | `EVERYSTATE_SIM_REPLAY=1` | Simulation replays every trace it reports against the exhaustive successor function (self-check used by `scripts/gates/simulate-check.mjs`). |
 | `EVERYSTATE_DEBUG_ASSUMES` | Report every failing ASSUME instead of stopping at the first; `=2` also lists each one checked. |

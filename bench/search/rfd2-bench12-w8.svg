@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="694" font-family="system-ui, sans-serif" font-size="11">
+<text x="10" y="18" font-size="13" font-weight="600">Median wall seconds, 8 workers (lower is better)</text>
+<rect x="10" y="26" width="10" height="10" fill="#8c8c8c"/><text x="24" y="35">main</text>
+<rect x="130" y="26" width="10" height="10" fill="#4e79a7"/><text x="144" y="35">rfd1</text>
+<rect x="250" y="26" width="10" height="10" fill="#f28e2b"/><text x="264" y="35">rfd2</text>
+<text x="164" y="65" text-anchor="end">TCommit</text>
+<rect x="170" y="40" width="1.0" height="12" fill="#8c8c8c"/>
+<text x="175" y="50">0.003 s</text>
+<rect x="170" y="54" width="1.0" height="12" fill="#4e79a7"/>
+<text x="175" y="64">0.003 s (0.91x)</text>
+<rect x="170" y="68" width="1.0" height="12" fill="#f28e2b"/>
+<text x="175" y="78">0.004 s (0.71x)</text>
+<text x="164" y="117" text-anchor="end">ACP_SB_TLC</text>
+<rect x="170" y="92" width="6.1" height="12" fill="#8c8c8c"/>
+<text x="180.11250457965787" y="102">0.094 s</text>
+<rect x="170" y="106" width="3.8" height="12" fill="#4e79a7"/>
+<text x="177.75306484795536" y="116">0.058 s (1.63x)</text>
+<rect x="170" y="120" width="2.7" height="12" fill="#f28e2b"/>
+<text x="176.72243045965675" y="130">0.042 s (2.25x)</text>
+<text x="164" y="169" text-anchor="end">StaleShrinkV6Wait2x</text>
+<rect x="170" y="144" width="6.2" height="12" fill="#8c8c8c"/>
+<text x="180.20973423893133" y="154">0.096 s</text>
+<rect x="170" y="158" width="4.1" height="12" fill="#4e79a7"/>
+<text x="178.05123580306062" y="168">0.063 s (1.53x)</text>
+<rect x="170" y="172" width="2.9" height="12" fill="#f28e2b"/>
+<text x="176.91688977820365" y="182">0.045 s (2.13x)</text>
+<text x="164" y="221" text-anchor="end">Barriers</text>
+<rect x="170" y="196" width="19.8" height="12" fill="#8c8c8c"/>
+<text x="193.75058478708115" y="206">0.305 s</text>
+<rect x="170" y="210" width="17.7" height="12" fill="#4e79a7"/>
+<text x="191.72172589690837" y="220">0.273 s (1.11x)</text>
+<rect x="170" y="224" width="17.4" height="12" fill="#f28e2b"/>
+<text x="191.35873516895415" y="234">0.268 s (1.14x)</text>
+<text x="164" y="273" text-anchor="end">SimpleRegular</text>
+<rect x="170" y="248" width="42.7" height="12" fill="#8c8c8c"/>
+<text x="216.6903023983316" y="258">0.659 s</text>
+<rect x="170" y="262" width="33.3" height="12" fill="#4e79a7"/>
+<text x="207.29791731251586" y="272">0.514 s (1.28x)</text>
+<rect x="170" y="276" width="22.0" height="12" fill="#f28e2b"/>
+<text x="195.9739029958008" y="286">0.339 s (1.94x)</text>
+<text x="164" y="325" text-anchor="end">Paxos</text>
+<rect x="170" y="300" width="12.0" height="12" fill="#8c8c8c"/>
+<text x="186.03703181805372" y="310">0.186 s</text>
+<rect x="170" y="314" width="12.6" height="12" fill="#4e79a7"/>
+<text x="186.59448186455487" y="324">0.194 s (0.96x)</text>
+<rect x="170" y="328" width="12.5" height="12" fill="#f28e2b"/>
+<text x="186.53614406899078" y="338">0.193 s (0.96x)</text>
+<text x="164" y="377" text-anchor="end">VoteProof</text>
+<rect x="170" y="352" width="52.1" height="12" fill="#8c8c8c"/>
+<text x="226.08916946143222" y="362">0.804 s</text>
+<rect x="170" y="366" width="52.4" height="12" fill="#4e79a7"/>
+<text x="226.354930530113" y="376">0.808 s (0.99x)</text>
+<rect x="170" y="380" width="52.3" height="12" fill="#f28e2b"/>
+<text x="226.25121889355466" y="390">0.806 s (1.00x)</text>
+<text x="164" y="429" text-anchor="end">MCNanoMedium</text>
+<rect x="170" y="404" width="114.1" height="12" fill="#8c8c8c"/>
+<text x="288.0698362596173" y="414">1.76 s</text>
+<rect x="170" y="418" width="98.8" height="12" fill="#4e79a7"/>
+<text x="272.79181579911506" y="428">1.52 s (1.15x)</text>
+<rect x="170" y="432" width="99.3" height="12" fill="#f28e2b"/>
+<text x="273.2585181636277" y="442">1.53 s (1.15x)</text>
+<text x="164" y="481" text-anchor="end">MCBakery</text>
+<rect x="170" y="456" width="151.4" height="12" fill="#8c8c8c"/>
+<text x="325.3995434433391" y="466">2.34 s</text>
+<rect x="170" y="470" width="148.7" height="12" fill="#4e79a7"/>
+<text x="322.68359496096724" y="480">2.29 s (1.02x)</text>
+<rect x="170" y="484" width="145.9" height="12" fill="#f28e2b"/>
+<text x="319.9482005467407" y="494">2.25 s (1.04x)</text>
+<text x="164" y="533" text-anchor="end">MCLamportMutex</text>
+<rect x="170" y="508" width="65.9" height="12" fill="#8c8c8c"/>
+<text x="239.90226305554773" y="518">1.02 s</text>
+<rect x="170" y="522" width="61.3" height="12" fill="#4e79a7"/>
+<text x="235.33246906969535" y="532">0.946 s (1.07x)</text>
+<rect x="170" y="536" width="59.9" height="12" fill="#f28e2b"/>
+<text x="233.9453259307274" y="546">0.925 s (1.10x)</text>
+<text x="164" y="585" text-anchor="end">MCbtree</text>
+<rect x="170" y="560" width="92.8" height="12" fill="#8c8c8c"/>
+<text x="266.81543274244007" y="570">1.43 s</text>
+<rect x="170" y="574" width="77.6" height="12" fill="#4e79a7"/>
+<text x="251.6411239184962" y="584">1.20 s (1.20x)</text>
+<rect x="170" y="588" width="73.7" height="12" fill="#f28e2b"/>
+<text x="247.73249161570328" y="598">1.14 s (1.26x)</text>
+<text x="164" y="637" text-anchor="end">GameOfLife</text>
+<rect x="170" y="612" width="460.0" height="12" fill="#8c8c8c"/>
+<text x="634" y="622">7.10 s</text>
+<rect x="170" y="626" width="65.2" height="12" fill="#4e79a7"/>
+<text x="239.15035369049968" y="636">1.01 s (7.06x)</text>
+<rect x="170" y="640" width="65.0" height="12" fill="#f28e2b"/>
+<text x="238.96885832652256" y="650">1.00 s (7.08x)</text>
+</svg>
